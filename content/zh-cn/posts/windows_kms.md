@@ -55,7 +55,7 @@ echo -e "\n$(echo_blue "[1/3] 创建vlmcsd系统用户...")"
 if id "vlmcsd" &>/dev/null; then
     echo_yellow "提示: vlmcsd用户已存在, 跳过创建步骤"
 else
-    useradd -r -s /usr/sbin/nologin -d "${VLMCSD_DIR}" vlmcsd
+    useradd -r -s /usr/sbin/nologin "${VLMCSD_DIR}" vlmcsd
     echo_green "✅ vlmcsd系统用户创建成功"
 fi
 
