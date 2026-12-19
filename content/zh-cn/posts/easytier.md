@@ -14,7 +14,7 @@ comments = false
 
 ## 介绍
 
-之前介绍了 tailscale, zerotier 等等内网穿透工具, 但是这些都需要收费, 即便自建了也只是帮助打洞而已, 并不是真正的无限制, 虽然一般免费的也够用, 但我就是不爽, 特别是他们都是国外的项目, 服务器也都是国外, 打洞速度我感觉有点慢, 虽然自建 derp 服务器或者 moon 服务器可以解决这个问题, 但是感觉有点麻烦, 于是我发现了一个未来可期的国产项目, [easytier](https://easytier.cn/), 而且他还有[社区文档](https://doc.oee.icu:60009/web/#/625560517/103293282), [QQ 群](https://qm.qq.com/cgi-bin/qm/qr?authKey=uKFKHV5iThwYa6spoqKBw8L%2FfHl3f%2FMjgV4k96wo9H2GCo78ezuF9yQBsbKStwug&k=DS4Z5Gf6ZW_RbODkQ1LstVcQ-V0XdXcB&noverify=0)等, 我感觉挺不错的
+之前介绍了 tailscale, zerotier 等等内网穿透工具, 但是这些都需要收费, 即便自建了也只是帮助打洞而已, 并不是真正的无限制, 虽然一般免费的也够用, 但这无异于得到了他的身体却得不到她的心, 特别是他们都是国外的服务器, 打洞速度我感觉有点慢。虽然自建 derp 服务器或者 moon 服务器可以解决这个问题, 但是感觉有点麻烦，但是节点数量的限制实实在在摆在那。为了解锁更多体位，完成多P的愿景。我发现了一个未来可期的国产项目, [easytier](https://easytier.cn/), 而且他还有[社区文档](https://doc.oee.icu:60009/web/#/625560517/103293282), [QQ 群](https://qm.qq.com/cgi-bin/qm/qr?authKey=uKFKHV5iThwYa6spoqKBw8L%2FfHl3f%2FMjgV4k96wo9H2GCo78ezuF9yQBsbKStwug&k=DS4Z5Gf6ZW_RbODkQ1LstVcQ-V0XdXcB&noverify=0)等, 我感觉挺不错的
 
 ## 安装
 
@@ -22,37 +22,46 @@ comments = false
 
 ```bash
 mkdir -p /opt/easytier/bin
+useradd -r -s /usr/sbin/nologin easytier
 ```
 
 我们首先将其上传到我们的内网网关机器上, 这里我将`easytier-core`, `easytier-cli`上传到`/opt/easytier/bin`目录下, 然后赋予可执行权限
 
 ```bash
-chmod +x /opt/easytier/bin/easytier-core
-chmod +x /opt/easytier/bin/easytier-cli
-cat >> /opt/easytier/config.toml << EOF
-instance_name = "easytier"
-instance_id = "f4e293fc-c3b1-4c0c-a1f8-91a4367ee177"
+chown -R easytier:easytier /opt/easytier
+chmod -R 750 /opt/easytier
+
+cat >> /opt/easytier/etc/config.toml << EOF
+instance_name = "wushan"
+instance_id = "9ea78422-e704-4b74-8234-1bd9e86f5ebf"
 dhcp = true
 listeners = [
     "tcp://0.0.0.0:11010",
     "udp://0.0.0.0:11010",
 ]
-rpc_portal = "0.0.0.0:0"
-routes = ["192.168.50.0/24"]
-
+# rpc_portal = "0.0.0.0:0"
+# routes = ["192.168.10.0/24"]
+mapped_listeners = ["tcp://easytier.sifuhub.top:11010","udp://easytier.sifuhub.top:11010"] 
 [network_identity]
-network_name = "easytier"
+network_name = "wushan-lan"
 network_secret = "@W5028sr5026"
-
-[[peer]]
-uri = "tcp://103.40.14.90:11010"
-
-[[peer]]
-uri = "udp://103.40.14.90:11010"
+ 
+# [[peer]]
+# uri = "tcp://103.40.14.90:11010"
+ 
+# [[peer]]
+# uri = "udp://103.40.14.90:11010"
 
 [[proxy_network]]
+cidr = "192.168.10.0/24"
+[[proxy_network]]
+cidr = "192.168.20.0/24"
+[[proxy_network]]
+cidr = "192.168.30.0/24"
+[[proxy_network]]
 cidr = "192.168.50.0/24"
-
+[[proxy_network]]
+cidr = "192.168.60.0/24" 
 [flags]
 dev_name = "et_0"
 relay_all_peer_rpc = true
@@ -66,54 +75,56 @@ Wants=network.target
 
 [Service]
 Type=simple
-ExecStart=/opt/easytier/bin/easytier-core -c /opt/easytier/config.toml
+User=easytier
+Group=easytier
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_NET_RAW
+ExecStart=/opt/easytier/bin/easytier-core -c /opt/easytier/etc/config.toml
 
 [Install]
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 systemctl enable --now easytier
-# 如果要代理内网机器的话还要开启ipv4转发
-echo "net.ipv4.ip_forward=1" >> /etc/sysctl.conf
 ```
 
 ### 配置文件
 
 ```toml
-instance_name = "easytier"
-instance_id = "f4e293fc-c3b1-4c0c-a1f8-91a4367ee177"
-dhcp = true # 虚拟网的IP
-
-# 监听的端口和地址
+instance_name = "wushan"
+instance_id = "9ea78422-e704-4b74-8234-1bd9e86f5ebf"
+dhcp = true
 listeners = [
     "tcp://0.0.0.0:11010",
     "udp://0.0.0.0:11010",
 ]
-
-# rpc的管理端口
-rpc_portal = "0.0.0.0:0"
-
-# 代理的局域网网段需要设置的路由,即告诉easytier这个网络中有关此网段的请求路由到这个节点
-routes = ["192.168.50.0/24"]
-
+# rpc_portal = "0.0.0.0:0"
+# routes = ["192.168.10.0/24"]
+mapped_listeners = ["tcp://easytier.sifuhub.top:11010","udp://easytier.sifuhub.top:11010"] 
 [network_identity]
-network_name = "easytier" # 网络的名称, 可以自定义
+network_name = "wushan-lan"
 network_secret = "@W5028sr5026"
 
-[[peer]]
-uri = "tcp://public.easytier.cn:11010" # 节点的uri
-
-[[peer]]
-uri = "udp://public.easytier.cn:11010"
+# 如果需要公网服务器帮助打洞, 则需要填写peer节点。
+# [[peer]] 
+# uri = "tcp://103.40.14.90:11010"
+ 
+# [[peer]]
+# uri = "udp://103.40.14.90:11010"
 
 [[proxy_network]]
-# 代理的局域网网段
+cidr = "192.168.10.0/24"
+[[proxy_network]]
+cidr = "192.168.20.0/24"
+[[proxy_network]]
+cidr = "192.168.30.0/24"
+[[proxy_network]]
 cidr = "192.168.50.0/24"
-
+[[proxy_network]]
+cidr = "192.168.60.0/24" 
 [flags]
-# 设置tun网卡名称
 dev_name = "et_0"
-# 此项是允许转发RPC, 有助于其他网络的节点打洞成功
+# 此项允许转发RPC, 有助于打洞成功
 relay_all_peer_rpc = true
 ```
 
