@@ -14,6 +14,7 @@ comments = true
 ## 前言
 windows、ios、android各种密钥是不是烦的要死, 根本没法管理? 一些第三方的密码管理机构又信不过? 莫慌, bitwarden自部署项目来了, 大部分都是需要docker, 但是各位是知道我的, 非常不喜欢docker, 于是来一个自己编译的教程
 
+先去[项目地址](https://github.com/dani-garcia/vaultwarden.git)下载源码后上传到编译服务器
 ## 编译
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh # 首先安装rust
