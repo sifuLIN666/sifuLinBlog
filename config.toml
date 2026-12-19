@@ -8,8 +8,8 @@ hasCJKLanguage = true
     pagerSize = 5
 [languages]
     [languages.en]
-        languageName = "fi fi-us"
-        weight = 1
+        label = "fi fi-us"
+        weight = 2
         title = "sifulin's Den"
         contentDir = "content/en"
         [languages.en.params]
@@ -29,8 +29,8 @@ hasCJKLanguage = true
                 description = "Computer novice, communication novice, internet nerd, bug writer out of interest~"
     
     [languages.zh-cn]
-        languageName = "fi fi-cn"
-        weight = 2
+        label = "fi fi-cn"
+        weight = 1
         title = "林师傅的贼窝"
         contentDir = "content/zh-cn"
         [languages.zh-cn.params]

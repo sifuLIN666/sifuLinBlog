@@ -14,7 +14,7 @@ comments = false
 
 ## 前言
 
-由于博主本人在家里部署了 sunpanel 和 vaultwarden 两个服务, 虽然设置了 IPV6 的 DDNS, 但是在一些场合 IPV6 并不能访问, 所以想通过中继服务器将内网服务暴露到公网上, 而之所以不使用 tailscale 这种虚拟局域网的方法, 最主要的原因是 ios 只能开启一个 VPN, 如果开了 tailscale, 那就不能访问谷歌, 油管了, 虽然 tailscale 可以设置节点出站, 但是这样的代理我很怕运营商把这种不对劲的上传流量视为 PCDN 直接把我宽带封了, 那样我差不多就~~不用在家里睡觉了~~, 所以只能使用 frp 了
+由于博主本人在家里部署了 sunpanel 和 vaultwarden 两个服务, 虽然设置了 IPV6 的 DDNS, 但是在一些场合 IPV6 并不能访问, 所以想通过中继服务器将内网服务暴露到公网上, 而之所以不使用 tailscale 这种虚拟局域网的方法, 最主要的原因是 ios 只能开启一个 VPN, 如果开了 tailscale, 那就不能访问谷歌, 油管了, 虽然 tailscale 可以设置节点出站, 但是这样的代理我很怕运营商把这种不对劲的上传流量视为 PCDN 直接把我宽带封了, 所以只能使用 frp 了
 
 ## 准备
 
@@ -27,7 +27,7 @@ comments = false
 
 ```bash
 mkdir -p /opt/frp/bin
-chmod a+x /opt/frp/bin/frps
+useradd -r -s /usr/sbin/nologin frp
 ```
 
 ### 修改配置文件
@@ -48,6 +48,22 @@ vhostHTTPSPort = 8443 # 转发https流量的监听端口
 修改完成后将其上传到**/opt/frp**目录下, 设置 systemd 服务
 
 ```bash
+cat >> /opt/frp/etc/frps.toml << EOF
+bindPort = 7000 # 监听端口
+auth.token = "@W508sr56" # 认证密钥, 客户端也要填入一样的密钥才能连接成功
+
+webServer.addr = "0.0.0.0" # web面板的监听地址, 默认127.0.0.1, 这样是没法从其他设备访问的
+webServer.port = 7500 # web面板的监听端口
+webServer.user = "admin" # web面板的用户名
+webServer.password = "admin" # web面板的密码
+
+vhostHTTPPort = 8081 # 转发http流量的监听端口
+vhostHTTPSPort = 8443 # 转发https流量的监听端口
+EOF
+
+chown -R frp:frp /opt/frp
+chmod -R 750 /opt/frp
+
 cat >> /usr/lib/systemd/system/frps.service << EOF
 [Unit]
 # 服务名称，可自定义
@@ -57,13 +73,14 @@ Wants = network.target
 
 [Service]
 Type = simple
-
+User = frp
+Group = frp
 # 如果绑定的端口小于1000, 则需要下面的配置
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 
 # 启动frps的命令，需修改为您的frps的安装路径
-ExecStart = /opt/frp/bin/frps -c /opt/frp/frps.toml
+ExecStart = /opt/frp/bin/frps -c /opt/frp/etc/frps.toml
 
 [Install]
 WantedBy = multi-user.target
@@ -78,9 +95,7 @@ systemctl enable --now frps
 
 ```bash
 mkdir -p /opt/frp/bin
-useradd -r -s /usr/sbin/nologin frpc
-chown -R frpc:frpc /opt/frp
-chmod -R 755 /opt/frp
+useradd -r -s /usr/sbin/nologin frp
 ```
 
 ### 修改配置文件
@@ -117,6 +132,34 @@ customDomains = ["panel.example.com","vault.example.com"]
 修改完成后将其上传到**/opt/frp**目录下, 设置 systemd 服务
 
 ```bash
+cat >> /opt/frp/etc/frpc.toml << EOF
+serverAddr = "xxx.xxx.xxx.xxx" # 服务端地址
+serverPort = 7000 # 服务端端口
+auth.token = "@W5028sr5026" # 认证密钥, 与服务端一样的密钥才能连接成功
+
+webServer.addr = "0.0.0.0" # web面板的监听地址, 默认127.0.0.1, 这样是没法从其他设备访问的
+webServer.port = 7500 # web面板的监听端口
+webServer.user = "admin" # web面板的用户名
+webServer.password = "admin" # web面板的密码
+
+[[proxies]]
+name = "http"
+type = "http" # 代理类型
+localPort = 8081 # 从服务端监听到之后会转发的本地端口
+localIP = "0.0.0.0" # 从服务端监听到之后会转发的本地IP
+customDomains = ["panel.example.com","vault.example.com"] # 这些域名对应的IP是云主机的IP, 云主机绑定了vhostHTTPPort, 因此输入域名:端口, 匹配到自定义域名frp就会转发到客户端上,客户端再转发到对应端口上
+
+[[proxies]]
+name = "https"
+type = "https"
+localPort = 8443
+localIP = "0.0.0.0"
+customDomains = ["panel.example.com","vault.example.com"]
+EOF
+
+chown -R frp:frp /opt/frp
+chmod -R 750 /opt/frp
+
 cat >> /usr/lib/systemd/system/frpc.service << EOF
 [Unit]
 # 服务名称，可自定义
@@ -126,13 +169,14 @@ Wants = network.target
 
 [Service]
 Type = simple
-
+User = frp
+Group = frp
 # 如果绑定的端口小于1000, 则需要下面的配置
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 
 # 启动frps的命令，需修改为您的frps的安装路径
-ExecStart = /opt/frp/bin/frpc -c /opt/frp/frpc.toml
+ExecStart = /opt/frp/bin/frpc -c /opt/frp/etc/frpc.toml
 
 [Install]
 WantedBy = multi-user.target
